@@ -156,4 +156,13 @@ class ItemValidatorTest {
         assertEquals("cost", e.getField());
         assertEquals("negative", e.getReason());
     }
+
+    // ---------- validateItemId ----------
+
+    // 1 is the first id the database hands out, so it is the boundary that must pass
+    @ParameterizedTest
+    @ValueSource(ints = {1, 42, Integer.MAX_VALUE})
+    void itemIdThatIsPositiveIsAccepted(int itemId) {
+        assertDoesNotThrow(() -> ItemValidator.validateItemId(itemId));
+    }
 }
