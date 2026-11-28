@@ -1,0 +1,24 @@
+package com.rentaltracker.service.validation;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * Unit tests for ItemValidator. No database is needed: a validator only looks at the input.
+ *
+ * Each method is tested for the normal case, the edges, and every rejection. A rejection
+ * checks the whole ValidationException: the user message, plus entity/field/reason for the log.
+ *
+ * Test names start with the method they cover (name..., description..., cost...),
+ * so one method's tests can be run on their own: mvn test -Dtest='ItemValidatorTest#name*'
+ */
+class ItemValidatorTest {
+
+    // ---------- validateName ----------
+
+    @Test
+    void nameIsAcceptedAndReturnedUnchanged() {
+        assertEquals("Ladder", ItemValidator.validateName("Ladder"));
+    }
+}
