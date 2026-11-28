@@ -130,4 +130,16 @@ class ItemValidatorTest {
     void costAboveTheMinimumIsAccepted(int cost) {
         assertDoesNotThrow(() -> ItemValidator.validateCostPerDay(cost));
     }
+
+    @Test
+    void costOfZeroIsRejectedAsTooLow() {
+        // Zero is not negative, but items cannot be free, so it gets its own reason
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateCostPerDay(0));
+
+        assertEquals("Cost per day must be at least 1", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("cost", e.getField());
+        assertEquals("too_low", e.getReason());
+    }
 }
