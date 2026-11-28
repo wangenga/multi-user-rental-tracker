@@ -29,6 +29,7 @@ import com.rentaltracker.repository.UserRepository;
 import com.rentaltracker.repository.exception.ConstraintViolationException;
 import com.rentaltracker.repository.exception.NotFoundException;
 import com.rentaltracker.service.exception.BusinessRuleException;
+import com.rentaltracker.service.exception.ValidationException;
 
 class ItemServiceTest {
 
@@ -114,8 +115,13 @@ class ItemServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "\t"})
     void createItemRejectsABlankNameAndStoresNothing(String name) throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(1, name, "x", 5));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, name, "x", 5));
 
+        // field and reason prove ItemValidator rejected it (the message wording is tested there)
+        assertEquals("name", e.getField());
+        assertEquals("empty", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
