@@ -168,8 +168,12 @@ class ItemServiceTest {
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void createItemRejectsANonPositiveOwnerId(int ownerId) throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(ownerId, "Ladder", "x", 5));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(ownerId, "Ladder", "x", 5));
 
+        assertEquals("owner_id", e.getField());
+        assertEquals("not_positive", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
