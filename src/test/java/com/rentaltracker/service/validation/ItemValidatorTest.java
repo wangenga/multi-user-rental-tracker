@@ -63,4 +63,18 @@ class ItemValidatorTest {
         assertEquals("name", e.getField());
         assertEquals("empty", e.getReason());
     }
+
+    @Test
+    void nameOneCharacterOverTheMaximumIsRejected() {
+        // 101 characters: the first length that must fail
+        String tooLong = "a".repeat(ItemValidator.MAX_NAME_LENGTH + 1);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateName(tooLong));
+
+        assertEquals("Item name must not exceed 100 characters", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("name", e.getField());
+        assertEquals("too_long", e.getReason());
+    }
 }
