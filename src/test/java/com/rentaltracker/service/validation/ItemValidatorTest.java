@@ -142,4 +142,18 @@ class ItemValidatorTest {
         assertEquals("cost", e.getField());
         assertEquals("too_low", e.getReason());
     }
+
+    // -1 is the boundary, the others make sure large negatives get the same reason
+    @ParameterizedTest
+    @ValueSource(ints = {-1, -100, Integer.MIN_VALUE})
+    void costBelowZeroIsRejectedAsNegative(int cost) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateCostPerDay(cost));
+
+        // Matches the spec's log example: entity=Item field=cost reason=negative
+        assertEquals("Cost per day cannot be negative", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("cost", e.getField());
+        assertEquals("negative", e.getReason());
+    }
 }
