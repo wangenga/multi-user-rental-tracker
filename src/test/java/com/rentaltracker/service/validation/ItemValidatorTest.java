@@ -115,4 +115,12 @@ class ItemValidatorTest {
         assertEquals("description", e.getField());
         assertEquals("too_long", e.getReason());
     }
+
+    // ---------- validateCostPerDay ----------
+
+    @Test
+    void costOfOneIsAccepted() {
+        // 1 per day is the lowest allowed price, so the boundary itself must pass
+        assertDoesNotThrow(() -> ItemValidator.validateCostPerDay(ItemValidator.MIN_COST_PER_DAY));
+    }
 }
