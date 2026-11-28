@@ -77,4 +77,12 @@ class ItemValidatorTest {
         assertEquals("name", e.getField());
         assertEquals("too_long", e.getReason());
     }
+
+    // ---------- validateDescription ----------
+
+    @Test
+    void descriptionIsReturnedTrimmed() {
+        // Same as the name: the trimmed text is what gets stored
+        assertEquals("6-step ladder", ItemValidator.validateDescription("  6-step ladder  "));
+    }
 }
