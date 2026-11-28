@@ -123,4 +123,11 @@ class ItemValidatorTest {
         // 1 per day is the lowest allowed price, so the boundary itself must pass
         assertDoesNotThrow(() -> ItemValidator.validateCostPerDay(ItemValidator.MIN_COST_PER_DAY));
     }
+
+    // Normal prices, from the seed data up to a large value: there is no upper limit on cost
+    @ParameterizedTest
+    @ValueSource(ints = {2, 8, 1000, Integer.MAX_VALUE})
+    void costAboveTheMinimumIsAccepted(int cost) {
+        assertDoesNotThrow(() -> ItemValidator.validateCostPerDay(cost));
+    }
 }
