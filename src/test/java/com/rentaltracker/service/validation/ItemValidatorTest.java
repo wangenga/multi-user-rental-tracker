@@ -35,4 +35,12 @@ class ItemValidatorTest {
 
         assertEquals(longest, ItemValidator.validateName(longest));
     }
+
+    @Test
+    void nameLengthIsMeasuredAfterTrimming() {
+        // 100 real characters plus surrounding spaces is still valid: the spaces do not count
+        String padded = "  " + "a".repeat(ItemValidator.MAX_NAME_LENGTH) + "  ";
+
+        assertEquals(ItemValidator.MAX_NAME_LENGTH, ItemValidator.validateName(padded).length());
+    }
 }
