@@ -21,4 +21,10 @@ class ItemValidatorTest {
     void nameIsAcceptedAndReturnedUnchanged() {
         assertEquals("Ladder", ItemValidator.validateName("Ladder"));
     }
+
+    @Test
+    void nameIsReturnedTrimmed() {
+        // Spaces and tabs around the name are removed: the trimmed value is what the service stores
+        assertEquals("Pressure washer", ItemValidator.validateName("  Pressure washer \t"));
+    }
 }
