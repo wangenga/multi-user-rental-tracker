@@ -165,4 +165,17 @@ class ItemValidatorTest {
     void itemIdThatIsPositiveIsAccepted(int itemId) {
         assertDoesNotThrow(() -> ItemValidator.validateItemId(itemId));
     }
+
+    // 0 is the boundary, negatives can never be a real id either
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void itemIdOfZeroOrLessIsRejected(int itemId) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateItemId(itemId));
+
+        assertEquals("Item ID must be greater than zero", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("item_id", e.getField());
+        assertEquals("not_positive", e.getReason());
+    }
 }
