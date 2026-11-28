@@ -178,4 +178,13 @@ class ItemValidatorTest {
         assertEquals("item_id", e.getField());
         assertEquals("not_positive", e.getReason());
     }
+
+    // ---------- validateOwnerId ----------
+
+    // 1 is the first user id the database hands out, so it is the boundary that must pass
+    @ParameterizedTest
+    @ValueSource(ints = {1, 3, Integer.MAX_VALUE})
+    void ownerIdThatIsPositiveIsAccepted(int ownerId) {
+        assertDoesNotThrow(() -> ItemValidator.validateOwnerId(ownerId));
+    }
 }
