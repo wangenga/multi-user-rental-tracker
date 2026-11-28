@@ -200,7 +200,11 @@ class ItemServiceTest {
 
     @Test
     void getItemByIdRejectsANonPositiveId() {
-        assertThrows(IllegalArgumentException.class, () -> service.getItemById(0));
+        // an impossible id is rejected by ItemValidator before any database lookup
+        ValidationException e = assertThrows(ValidationException.class, () -> service.getItemById(0));
+
+        assertEquals("item_id", e.getField());
+        assertEquals("not_positive", e.getReason());
     }
 
     @Test
