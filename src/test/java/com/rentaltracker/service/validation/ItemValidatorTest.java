@@ -3,6 +3,11 @@ package com.rentaltracker.service.validation;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.rentaltracker.service.exception.ValidationException;
 
 /**
  * Unit tests for ItemValidator. No database is needed: a validator only looks at the input.
@@ -42,5 +47,20 @@ class ItemValidatorTest {
         String padded = "  " + "a".repeat(ItemValidator.MAX_NAME_LENGTH) + "  ";
 
         assertEquals(ItemValidator.MAX_NAME_LENGTH, ItemValidator.validateName(padded).length());
+    }
+
+    // Runs once per input: null, "", spaces, a tab and a newline
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\t", "\n"})
+    void nameThatIsMissingOrBlankIsRejected(String name) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateName(name));
+
+        // The message is what the user sees, the other three fields go to the log
+        assertEquals("Item name cannot be empty", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("name", e.getField());
+        assertEquals("empty", e.getReason());
     }
 }
