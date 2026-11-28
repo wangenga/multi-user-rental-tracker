@@ -149,6 +149,18 @@ class ItemServiceTest {
     }
 
     @Test
+    void createItemRejectsAZeroCostAndStoresNothing() throws SQLException {
+        // Zero is not negative, but items cannot be free, so it fails with its own reason
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, "Ladder", "x", 0));
+
+        assertEquals("cost", e.getField());
+        assertEquals("too_low", e.getReason());
+        // the rejected input never reached the database
+        assertEquals("0", itemCount());
+    }
+
+    @Test
     void aCostOfOneIsAccepted() {
         assertEquals(1, service.createItem(1, "Ladder", "x", 1).getCostPerDay());
     }
