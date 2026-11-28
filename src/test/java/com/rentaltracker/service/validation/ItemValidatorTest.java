@@ -187,4 +187,17 @@ class ItemValidatorTest {
     void ownerIdThatIsPositiveIsAccepted(int ownerId) {
         assertDoesNotThrow(() -> ItemValidator.validateOwnerId(ownerId));
     }
+
+    // 0 is the boundary, negatives can never be a real user either
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void ownerIdOfZeroOrLessIsRejected(int ownerId) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateOwnerId(ownerId));
+
+        assertEquals("Owner ID must be greater than zero", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("owner_id", e.getField());
+        assertEquals("not_positive", e.getReason());
+    }
 }
