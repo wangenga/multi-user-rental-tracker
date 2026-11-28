@@ -93,4 +93,12 @@ class ItemValidatorTest {
     void descriptionThatIsMissingIsStoredAsEmptyText(String description) {
         assertEquals("", ItemValidator.validateDescription(description));
     }
+
+    @Test
+    void descriptionOfExactlyTheMaximumLengthIsAccepted() {
+        // 500 characters is the limit itself, so it must pass
+        String longest = "a".repeat(ItemValidator.MAX_DESCRIPTION_LENGTH);
+
+        assertEquals(longest, ItemValidator.validateDescription(longest));
+    }
 }
