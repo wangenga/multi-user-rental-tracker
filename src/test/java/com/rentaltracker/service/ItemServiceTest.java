@@ -225,7 +225,11 @@ class ItemServiceTest {
 
     @Test
     void getItemsByOwnerRejectsANonPositiveId() {
-        assertThrows(IllegalArgumentException.class, () -> service.getItemsByOwner(0));
+        // an impossible owner id is rejected by ItemValidator before any database lookup
+        ValidationException e = assertThrows(ValidationException.class, () -> service.getItemsByOwner(0));
+
+        assertEquals("owner_id", e.getField());
+        assertEquals("not_positive", e.getReason());
     }
 
     @Test
