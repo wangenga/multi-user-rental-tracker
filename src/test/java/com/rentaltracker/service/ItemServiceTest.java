@@ -137,10 +137,14 @@ class ItemServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, -1, -100})
-    void createItemRejectsACostBelowOneAndStoresNothing(int cost) throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(1, "Ladder", "x", cost));
+    @ValueSource(ints = {-1, -100})
+    void createItemRejectsANegativeCostAndStoresNothing(int cost) throws SQLException {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, "Ladder", "x", cost));
 
+        assertEquals("cost", e.getField());
+        assertEquals("negative", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
