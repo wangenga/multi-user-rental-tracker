@@ -101,4 +101,18 @@ class ItemValidatorTest {
 
         assertEquals(longest, ItemValidator.validateDescription(longest));
     }
+
+    @Test
+    void descriptionOneCharacterOverTheMaximumIsRejected() {
+        // 501 characters: the first length that must fail
+        String tooLong = "a".repeat(ItemValidator.MAX_DESCRIPTION_LENGTH + 1);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> ItemValidator.validateDescription(tooLong));
+
+        assertEquals("Description must not exceed 500 characters", e.getMessage());
+        assertEquals("Item", e.getEntity());
+        assertEquals("description", e.getField());
+        assertEquals("too_long", e.getReason());
+    }
 }
