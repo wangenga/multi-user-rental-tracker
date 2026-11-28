@@ -127,8 +127,12 @@ class ItemServiceTest {
 
     @Test
     void createItemRejectsANameOverOneHundredCharacters() throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(1, "a".repeat(101), "x", 5));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, "a".repeat(101), "x", 5));
 
+        assertEquals("name", e.getField());
+        assertEquals("too_long", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
