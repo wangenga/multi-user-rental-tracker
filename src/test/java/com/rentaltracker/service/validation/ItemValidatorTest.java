@@ -27,4 +27,12 @@ class ItemValidatorTest {
         // Spaces and tabs around the name are removed: the trimmed value is what the service stores
         assertEquals("Pressure washer", ItemValidator.validateName("  Pressure washer \t"));
     }
+
+    @Test
+    void nameOfExactlyTheMaximumLengthIsAccepted() {
+        // The limit itself is allowed: off-by-one mistakes hide right at the boundary
+        String longest = "a".repeat(ItemValidator.MAX_NAME_LENGTH);
+
+        assertEquals(longest, ItemValidator.validateName(longest));
+    }
 }
