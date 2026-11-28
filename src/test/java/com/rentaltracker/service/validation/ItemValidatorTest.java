@@ -85,4 +85,12 @@ class ItemValidatorTest {
         // Same as the name: the trimmed text is what gets stored
         assertEquals("6-step ladder", ItemValidator.validateDescription("  6-step ladder  "));
     }
+
+    // The description is optional: missing or blank is not an error, it becomes empty text
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\t"})
+    void descriptionThatIsMissingIsStoredAsEmptyText(String description) {
+        assertEquals("", ItemValidator.validateDescription(description));
+    }
 }
