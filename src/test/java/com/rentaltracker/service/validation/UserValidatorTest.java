@@ -142,4 +142,14 @@ class UserValidatorTest {
         assertEquals("password", e.getField());
         assertEquals("too_short", e.getReason());
     }
+
+    // bcrypt only reads the first 72 bytes, so the limit is counted in UTF-8 bytes, not characters
+    @Test
+    void passwordOfExactly72BytesIsAccepted() {
+        String plain = "p".repeat(UserValidator.MAX_PASSWORD_BYTES);   // 72 characters, 1 byte each
+        String accented = "é".repeat(UserValidator.MAX_PASSWORD_BYTES / 2);   // 36 characters, 2 bytes each
+
+        assertDoesNotThrow(() -> UserValidator.validatePassword(plain));
+        assertDoesNotThrow(() -> UserValidator.validatePassword(accented));
+    }
 }
