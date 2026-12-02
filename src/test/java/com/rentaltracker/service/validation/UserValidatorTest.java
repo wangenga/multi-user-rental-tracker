@@ -3,6 +3,11 @@ package com.rentaltracker.service.validation;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import com.rentaltracker.service.exception.ValidationException;
 
 /**
  * Unit tests for UserValidator. No database is needed: a validator only looks at the input.
@@ -37,5 +42,20 @@ class UserValidatorTest {
 
         assertEquals(shortest, UserValidator.validateUsername(shortest));
         assertEquals(longest, UserValidator.validateUsername(longest));
+    }
+
+    // Runs once per input: null, "", spaces, a tab and a newline
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "\t", "\n"})
+    void usernameThatIsMissingOrBlankIsRejected(String username) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validateUsername(username));
+
+        // The message is what the user sees, the other three fields go to the log
+        assertEquals("Username cannot be empty", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("username", e.getField());
+        assertEquals("empty", e.getReason());
     }
 }
