@@ -71,4 +71,18 @@ class UserValidatorTest {
         assertEquals("username", e.getField());
         assertEquals("too_short", e.getReason());
     }
+
+    @Test
+    void usernameLongerThanTheMaximumIsRejected() {
+        // 51 characters: the first length that must fail
+        String tooLong = "a".repeat(UserValidator.MAX_USERNAME_LENGTH + 1);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validateUsername(tooLong));
+
+        assertEquals("Username must not exceed 50 characters", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("username", e.getField());
+        assertEquals("too_long", e.getReason());
+    }
 }
