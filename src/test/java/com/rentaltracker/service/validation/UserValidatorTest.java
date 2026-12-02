@@ -85,4 +85,17 @@ class UserValidatorTest {
         assertEquals("username", e.getField());
         assertEquals("too_long", e.getReason());
     }
+
+    // Only a-z, 0-9 and _ are allowed: a space inside, punctuation, and letters outside a-z all fail
+    @ParameterizedTest
+    @ValueSource(strings = {"bad name", "siim!", "siim-k", "siim.k", "o'neil", "mäe"})
+    void usernameWithCharactersOutsideTheAllowedSetIsRejected(String username) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validateUsername(username));
+
+        assertEquals("Username may only contain lowercase letters, numbers, and underscores", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("username", e.getField());
+        assertEquals("bad_characters", e.getReason());
+    }
 }
