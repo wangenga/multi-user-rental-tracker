@@ -22,4 +22,10 @@ class UserValidatorTest {
         // lowercase letters, digits and underscores are all allowed
         assertEquals("siim_2026", UserValidator.validateUsername("siim_2026"));
     }
+
+    @Test
+    void usernameIsReturnedTrimmedAndLowercased() {
+        // "  Siim " and "siim" are the same account, so the stored form is trimmed and lowercased
+        assertEquals("siim", UserValidator.validateUsername("  Siim "));
+    }
 }
