@@ -29,6 +29,7 @@ import com.rentaltracker.repository.UserRepository;
 import com.rentaltracker.repository.exception.ConstraintViolationException;
 import com.rentaltracker.repository.exception.NotFoundException;
 import com.rentaltracker.service.exception.BusinessRuleException;
+import com.rentaltracker.service.exception.ValidationException;
 
 class ItemServiceTest {
 
@@ -114,23 +115,48 @@ class ItemServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "\t"})
     void createItemRejectsABlankNameAndStoresNothing(String name) throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(1, name, "x", 5));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, name, "x", 5));
 
+        // field and reason prove ItemValidator rejected it (the message wording is tested there)
+        assertEquals("name", e.getField());
+        assertEquals("empty", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
     @Test
     void createItemRejectsANameOverOneHundredCharacters() throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(1, "a".repeat(101), "x", 5));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, "a".repeat(101), "x", 5));
 
+        assertEquals("name", e.getField());
+        assertEquals("too_long", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, -1, -100})
-    void createItemRejectsACostBelowOneAndStoresNothing(int cost) throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(1, "Ladder", "x", cost));
+    @ValueSource(ints = {-1, -100})
+    void createItemRejectsANegativeCostAndStoresNothing(int cost) throws SQLException {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, "Ladder", "x", cost));
 
+        assertEquals("cost", e.getField());
+        assertEquals("negative", e.getReason());
+        // the rejected input never reached the database
+        assertEquals("0", itemCount());
+    }
+
+    @Test
+    void createItemRejectsAZeroCostAndStoresNothing() throws SQLException {
+        // Zero is not negative, but items cannot be free, so it fails with its own reason
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(1, "Ladder", "x", 0));
+
+        assertEquals("cost", e.getField());
+        assertEquals("too_low", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
@@ -142,8 +168,12 @@ class ItemServiceTest {
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void createItemRejectsANonPositiveOwnerId(int ownerId) throws SQLException {
-        assertThrows(IllegalArgumentException.class, () -> service.createItem(ownerId, "Ladder", "x", 5));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> service.createItem(ownerId, "Ladder", "x", 5));
 
+        assertEquals("owner_id", e.getField());
+        assertEquals("not_positive", e.getReason());
+        // the rejected input never reached the database
         assertEquals("0", itemCount());
     }
 
@@ -170,7 +200,11 @@ class ItemServiceTest {
 
     @Test
     void getItemByIdRejectsANonPositiveId() {
-        assertThrows(IllegalArgumentException.class, () -> service.getItemById(0));
+        // an impossible id is rejected by ItemValidator before any database lookup
+        ValidationException e = assertThrows(ValidationException.class, () -> service.getItemById(0));
+
+        assertEquals("item_id", e.getField());
+        assertEquals("not_positive", e.getReason());
     }
 
     @Test
@@ -191,7 +225,11 @@ class ItemServiceTest {
 
     @Test
     void getItemsByOwnerRejectsANonPositiveId() {
-        assertThrows(IllegalArgumentException.class, () -> service.getItemsByOwner(0));
+        // an impossible owner id is rejected by ItemValidator before any database lookup
+        ValidationException e = assertThrows(ValidationException.class, () -> service.getItemsByOwner(0));
+
+        assertEquals("owner_id", e.getField());
+        assertEquals("not_positive", e.getReason());
     }
 
     @Test
