@@ -169,4 +169,13 @@ class UserValidatorTest {
             assertEquals("too_long", e.getReason());
         }
     }
+
+    // ---------- validateId ----------
+
+    // 1 is the first id the database hands out, so it is the boundary that must pass
+    @ParameterizedTest
+    @ValueSource(longs = {1, 42, Long.MAX_VALUE})
+    void idThatIsPositiveIsAccepted(long id) {
+        assertDoesNotThrow(() -> UserValidator.validateId(id));
+    }
 }
