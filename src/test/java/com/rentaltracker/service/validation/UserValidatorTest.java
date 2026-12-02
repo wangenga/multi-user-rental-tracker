@@ -98,4 +98,12 @@ class UserValidatorTest {
         assertEquals("username", e.getField());
         assertEquals("bad_characters", e.getReason());
     }
+
+    // ---------- validatePassword ----------
+
+    @Test
+    void passwordIsAccepted() {
+        // any characters are allowed in a password, including spaces and symbols
+        assertDoesNotThrow(() -> UserValidator.validatePassword("correct horse!42"));
+    }
 }
