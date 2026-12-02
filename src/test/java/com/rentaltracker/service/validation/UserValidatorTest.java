@@ -28,4 +28,14 @@ class UserValidatorTest {
         // "  Siim " and "siim" are the same account, so the stored form is trimmed and lowercased
         assertEquals("siim", UserValidator.validateUsername("  Siim "));
     }
+
+    @Test
+    void usernameOfTheMinimumAndMaximumLengthIsAccepted() {
+        // both limits are allowed: off-by-one mistakes hide right at the boundaries
+        String shortest = "a".repeat(UserValidator.MIN_USERNAME_LENGTH);   // 3
+        String longest = "a".repeat(UserValidator.MAX_USERNAME_LENGTH);    // 50
+
+        assertEquals(shortest, UserValidator.validateUsername(shortest));
+        assertEquals(longest, UserValidator.validateUsername(longest));
+    }
 }
