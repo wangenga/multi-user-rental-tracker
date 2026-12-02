@@ -152,4 +152,21 @@ class UserValidatorTest {
         assertDoesNotThrow(() -> UserValidator.validatePassword(plain));
         assertDoesNotThrow(() -> UserValidator.validatePassword(accented));
     }
+
+    @Test
+    void passwordOver72BytesIsRejected() {
+        String plain = "p".repeat(UserValidator.MAX_PASSWORD_BYTES + 1);   // 73 characters, 73 bytes
+        // only 37 characters but 74 bytes: a character count would wrongly let it through
+        String accented = "é".repeat(UserValidator.MAX_PASSWORD_BYTES / 2 + 1);
+
+        for (String password : new String[] {plain, accented}) {
+            ValidationException e = assertThrows(ValidationException.class,
+                    () -> UserValidator.validatePassword(password));
+
+            assertEquals("Password is too long (maximum 72 bytes)", e.getMessage());
+            assertEquals("User", e.getEntity());
+            assertEquals("password", e.getField());
+            assertEquals("too_long", e.getReason());
+        }
+    }
 }
