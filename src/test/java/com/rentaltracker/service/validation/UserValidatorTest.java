@@ -58,4 +58,17 @@ class UserValidatorTest {
         assertEquals("username", e.getField());
         assertEquals("empty", e.getReason());
     }
+
+    // "ab" is one under the limit; "  ab  " proves spaces do not count towards the length
+    @ParameterizedTest
+    @ValueSource(strings = {"ab", "  ab  "})
+    void usernameShorterThanTheMinimumIsRejected(String username) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validateUsername(username));
+
+        assertEquals("Username must be at least 3 characters", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("username", e.getField());
+        assertEquals("too_short", e.getReason());
+    }
 }
