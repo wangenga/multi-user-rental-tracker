@@ -114,4 +114,18 @@ class UserValidatorTest {
 
         assertDoesNotThrow(() -> UserValidator.validatePassword(shortest));
     }
+
+    // 8 spaces is long enough, but still blank: the blank check must win over the length check
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"        ", "\t"})
+    void passwordThatIsMissingOrBlankIsRejected(String password) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validatePassword(password));
+
+        assertEquals("Password cannot be empty", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("password", e.getField());
+        assertEquals("empty", e.getReason());
+    }
 }
