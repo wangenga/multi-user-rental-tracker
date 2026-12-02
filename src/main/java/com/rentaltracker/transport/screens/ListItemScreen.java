@@ -6,8 +6,13 @@ import com.rentaltracker.service.Session;
 import com.rentaltracker.transport.Prompter;
 
 /**
- * Three prompts, then the item is listed as available
- * Validation errors go up to MainMenu
+ * Three prompts, then the item is listed as available.
+ *
+ * The screen does not check the fields itself: it hands the raw input to ItemService,
+ * which runs ItemValidator. A bad field (blank name, negative cost...) comes back as a
+ * ValidationException that goes up to MainMenu, which shows the message and returns to the menu.
+ * The only check done here is turning the cost text into a number (askInt), because that is
+ * parsing, not a business rule.
  */
 
 public class ListItemScreen {
@@ -24,7 +29,8 @@ public class ListItemScreen {
     public void run(Session session) {
         prompter.println();
         prompter.println("=== List an item ===");
-        String name = prompter.askNonBlank("Name: ");
+        // Plain ask, not askNonBlank: a blank name must reach the validator so it is rejected and logged
+        String name = prompter.ask("Name: ");
         String description = prompter.ask("Description (optional): ");
         int costPerDay = prompter.askInt("Cost per day: ");
 
