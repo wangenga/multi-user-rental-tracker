@@ -120,10 +120,14 @@ class ListItemScreenTest {
     }
 
     @Test
-    void aCostBelowOneIsRejectedByTheServiceAndNothingIsStoredOrConfirmed() throws SQLException {
+    void aZeroCostIsRejectedByTheValidatorAndNothingIsStoredOrConfirmed() throws SQLException {
         // the screen does not catch it, MainMenu reports it
-        assertThrows(IllegalArgumentException.class, () -> screen("Ladder\nx\n0\n").run(new Session(1, "tester")));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> screen("Ladder\nx\n0\n").run(new Session(1, "tester")));
 
+        // zero is not negative, so ItemValidator rejects it as too_low
+        assertEquals("cost", e.getField());
+        assertEquals("too_low", e.getReason());
         assertEquals("0", itemCount());
         assertFalse(output().contains("Listed "));
     }
