@@ -128,4 +128,18 @@ class UserValidatorTest {
         assertEquals("password", e.getField());
         assertEquals("empty", e.getReason());
     }
+
+    @Test
+    void passwordShorterThanTheMinimumIsRejected() {
+        // 7 characters: one under the limit, the first length that must fail
+        String tooShort = "p".repeat(UserValidator.MIN_PASSWORD_LENGTH - 1);
+
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validatePassword(tooShort));
+
+        assertEquals("Password must be at least 8 characters", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("password", e.getField());
+        assertEquals("too_short", e.getReason());
+    }
 }
