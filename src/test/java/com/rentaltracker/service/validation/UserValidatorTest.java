@@ -106,4 +106,12 @@ class UserValidatorTest {
         // any characters are allowed in a password, including spaces and symbols
         assertDoesNotThrow(() -> UserValidator.validatePassword("correct horse!42"));
     }
+
+    @Test
+    void passwordOfExactlyTheMinimumLengthIsAccepted() {
+        // 8 characters is the limit itself, so it must pass
+        String shortest = "p".repeat(UserValidator.MIN_PASSWORD_LENGTH);
+
+        assertDoesNotThrow(() -> UserValidator.validatePassword(shortest));
+    }
 }
