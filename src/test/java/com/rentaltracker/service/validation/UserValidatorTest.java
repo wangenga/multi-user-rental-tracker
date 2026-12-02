@@ -178,4 +178,17 @@ class UserValidatorTest {
     void idThatIsPositiveIsAccepted(long id) {
         assertDoesNotThrow(() -> UserValidator.validateId(id));
     }
+
+    // 0 is the boundary, negatives can never be a real id either
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1, Long.MIN_VALUE})
+    void idOfZeroOrLessIsRejected(long id) {
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> UserValidator.validateId(id));
+
+        assertEquals("User ID must be greater than zero", e.getMessage());
+        assertEquals("User", e.getEntity());
+        assertEquals("id", e.getField());
+        assertEquals("not_positive", e.getReason());
+    }
 }
