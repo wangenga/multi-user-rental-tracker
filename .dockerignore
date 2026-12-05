@@ -1,0 +1,17 @@
+# Only pom.xml, src/, sample-data.sql and docker-entrypoint.sh are needed to build the image.
+# Everything else stays out, so local databases and logs never end up inside it.
+.git/
+.idea/
+.vscode/
+.deep-copilot/
+target/
+data/
+docs/
+htmlReport/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.log
+Dockerfile
+.dockerignore

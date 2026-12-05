@@ -22,6 +22,49 @@ mvn -q exec:java -Dexec.args="data/other.db"
 
 Everything after `-Dexec.args=` is passed to `main`, and the first argument is the database path. A new file name gives you a clean, empty database.
 
+## Running with Docker
+
+You only need Docker: the image builds the app itself, so there's no Java or Maven to install.
+
+```bash
+docker build -t rental-tracker .
+docker run -it -v rental-tracker-data:/app/data rental-tracker
+```
+
+- `-it` gives the app your terminal, so you can type at its prompts.
+- `-v rental-tracker-data:/app/data` mounts a named volume on `/app/data`. The database (`multiUser.db`) and the log (`rental-tracker.log`) live there, not inside the container. Stopping, removing, rebuilding or upgrading the container keeps the data, as long as you run it with the same volume name.
+- Without `-v`, Docker gives every new container a new, empty anonymous volume, so the next `docker run` starts from scratch.
+
+To start with the sample data (four users, password `password123`, see [Sample data](#sample-data)):
+
+```bash
+docker run -it -e SEED_SAMPLE_DATA=true -v rental-tracker-data:/app/data rental-tracker
+```
+
+The sample data is only copied in when the volume has no database yet. An existing database is never overwritten, so leaving the flag on is safe. To start over, remove the volume: `docker volume rm rental-tracker-data`.
+
+Other useful commands:
+
+```bash
+# the last 20 log entries
+docker run --rm -v rental-tracker-data:/app/data --entrypoint tail rental-tracker -n 20 /app/data/rental-tracker.log
+
+# show rental times in your time zone instead of UTC
+docker run -it -e TZ=Europe/Tallinn -v rental-tracker-data:/app/data rental-tracker
+
+# keep the data in a folder on your machine instead of a named volume
+docker run -it --user "$(id -u):$(id -g)" -v "$PWD/data:/app/data" rental-tracker
+```
+
+The app runs as an unprivileged user inside the container. When you mount a host folder, `--user` lets that user write to it. A named volume doesn't need this.
+
+To see the data survive a restart, register and list an item, choose Exit, then run the same `docker run` command again and log back in. You can also keep one container and restart it:
+
+```bash
+docker run -it --name rental-tracker -v rental-tracker-data:/app/data rental-tracker
+docker start -ai rental-tracker
+```
+
 ## Using it
 
 On launch the app asks whether you have an account:
@@ -113,6 +156,12 @@ Each test that touches the database gets its own new SQLite file, so tests are i
 ## Design docs
 
 - `erd.md`: the ER diagram of all three tables, with columns, types, constraints and relationships.
+
+## Container files
+
+- `Dockerfile`: stage 1 compiles the app with Maven and builds the sample database (the app creates the tables, then `sample-data.sql` fills them, so a sample file that no longer fits the schema fails the build). Stage 2 is just a Java 21 runtime, the app and its libraries. It runs as a non-root user and declares `/app/data` as a volume.
+- `docker-entrypoint.sh`: loads the sample database when `SEED_SAMPLE_DATA=true` and the volume is empty, then starts the app on `$DB_PATH` (`/app/data/multiUser.db`).
+- `.dockerignore`: keeps local databases, logs, build output and reports out of the image.
 
 ## Layers
 

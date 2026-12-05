@@ -121,7 +121,21 @@ class MainTest {
     // Top-level error handling: IOException path
     // ---------------------------------------------------------------------
 
+    /** Runs the work with System.err captured, so the log's stderr fallback is checked, not printed. */
+    private static String stderrOf(Runnable work) {
+        PrintStream original = System.err;
+        ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try {
+            work.run();
+        } finally {
+            System.setErr(original);
+        }
+        return captured.toString(StandardCharsets.UTF_8);
+    }
+
     @Test
+    @ResourceLock(Resources.SYSTEM_ERR)
     void run_printsCannotRunApp_whenParentDirectoryCannotBeCreated(@TempDir Path tmp) throws IOException {
         // A regular *file* where the parent directory should be — createDirectories throws.
         Path blocker = tmp.resolve("blocker");
@@ -129,20 +143,24 @@ class MainTest {
         Path db = blocker.resolve("local.db");
 
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
-        Main.run(db.toString(), in(""), out(buf), FIXED);
+        String stderr = stderrOf(() -> Main.run(db.toString(), in(""), out(buf), FIXED));
 
         String printed = buf.toString(StandardCharsets.UTF_8);
         assertTrue(printed.contains("Cannot run the app:"),
                 "expected failure message, got: " + printed);
+        // the log file can't be created in that folder either, so the detail goes to stderr
+        assertTrue(stderr.contains("| WARN  | log.unavailable "), stderr);
+        assertTrue(stderr.contains("| ERROR | db.open_failed "), stderr);
     }
 
     @Test
+    @ResourceLock(Resources.SYSTEM_ERR)
     void run_doesNotOpenDatabase_whenParentDirectoryCreationFails(@TempDir Path tmp) throws IOException {
         Path blocker = tmp.resolve("blocker");
         Files.writeString(blocker, "not a directory");
         Path db = blocker.resolve("local.db");
 
-        Main.run(db.toString(), in(""), out(new ByteArrayOutputStream()), FIXED);
+        stderrOf(() -> Main.run(db.toString(), in(""), out(new ByteArrayOutputStream()), FIXED));
 
         // Nothing should have been created under the blocker (it's a file).
         assertFalse(Files.exists(db));

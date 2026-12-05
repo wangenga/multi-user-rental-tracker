@@ -42,6 +42,16 @@
       <version>1.8.4</version>
     </dependency>
 
+    <!-- password4j logs through SLF4J. The app has its own structured logger, so this
+         binds SLF4J to nothing and stops its "no providers" warning on every launch.
+         Keep the version in step with the slf4j-api that password4j brings in. -->
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-nop</artifactId>
+      <version>2.0.12</version>
+      <scope>runtime</scope>
+    </dependency>
+
   </dependencies>
 
   <build>
