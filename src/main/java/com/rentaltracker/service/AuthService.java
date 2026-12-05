@@ -30,8 +30,13 @@ public class AuthService {
     }
 
     public User register(String username, String password) {
-        String name = UserValidator.validateUsername(username);
-        UserValidator.validatePassword(password);
+        String name;
+        try {
+            name = UserValidator.validateUsername(username);
+            UserValidator.validatePassword(password);   // the log gets the reason, never the password
+        } catch (ValidationException e) {
+            throw Refusals.invalid(e, logger);
+        }
 
         String hash = hasher.hash(password);
         User saved;
@@ -39,8 +44,8 @@ public class AuthService {
             saved = users.save(new User(0, name, hash, null));
         } catch (ConstraintViolationException e) {
             if (e.getType() == ConstraintViolationException.Type.UNIQUE) {
-                throw new ValidationException("User", "username", "taken",
-                        "That username is already taken");
+                throw Refusals.invalid(new ValidationException("User", "username", "taken",
+                        "That username is already taken"), logger);
             }
             throw e;
         }

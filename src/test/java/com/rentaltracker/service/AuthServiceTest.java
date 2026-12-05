@@ -233,6 +233,20 @@ class AuthServiceTest {
     }
 
     @Test
+    void aRejectedRegistrationIsLoggedWithTheReasonButNotThePassword() {
+        assertThrows(ValidationException.class, () -> auth.register("liisa", "short"));
+        auth.register("liisa", PASSWORD);
+        assertThrows(ValidationException.class, () -> auth.register("LIISA", PASSWORD));
+
+        var failures = logger.entries().stream()
+                .filter(e -> e.event().equals(LogEvents.VALIDATION_FAILED)).toList();
+        assertEquals(2, failures.size());
+        assertEquals(AppLogger.Level.WARN, failures.get(0).level());
+        assertEquals("{entity=User, field=password, reason=too_short}", failures.get(0).fields().toString());
+        assertEquals("{entity=User, field=username, reason=taken}", failures.get(1).fields().toString());
+    }
+
+    @Test
     void noPasswordAndNoHashEverReachesTheLog() throws SQLException {
         auth.register("liisa", PASSWORD);
         String hash = query("SELECT password FROM users");

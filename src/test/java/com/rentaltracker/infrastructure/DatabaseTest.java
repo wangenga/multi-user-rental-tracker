@@ -1,16 +1,24 @@
 package com.rentaltracker.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
 import com.rentaltracker.repository.exception.DatabaseConnectionException;
 
@@ -88,6 +96,39 @@ class DatabaseTest {
         Path dirAsFile = tempDir.resolve("as-file.db");
         Files.createDirectories(dirAsFile);
         assertThrows(DatabaseConnectionException.class, () -> new Database(dirAsFile.toString()));
+    }
+
+    @Test
+    void aFileThatIsNotADatabaseKeepsTheInitializerErrorUnwrapped() throws Exception {
+        // SQLite connects lazily, so the bad file is only noticed when the schema runs
+        Path garbage = tempDir.resolve("garbage.db");
+        Files.writeString(garbage, "this is not a sqlite database ".repeat(100));
+
+        DatabaseConnectionException e = assertThrows(DatabaseConnectionException.class,
+                () -> new Database(garbage.toString()));
+
+        assertEquals("Failed to initialize database", e.getMessage(),
+                "the initializer's exception should be rethrown as-is, not wrapped again");
+        assertInstanceOf(SQLException.class, e.getCause());
+    }
+
+    @Test
+    void aFailureToCloseAfterAFailedOpenDoesNotHideTheRealError() throws SQLException {
+        // A real SQLite connection never fails to close, so DriverManager hands out a mock
+        Connection conn = mock(Connection.class);
+        SQLException initFailure = new SQLException("schema failed");
+        when(conn.createStatement()).thenThrow(initFailure);
+        doThrow(new SQLException("close failed")).when(conn).close();
+
+        try (MockedStatic<DriverManager> drivers = mockStatic(DriverManager.class)) {
+            drivers.when(() -> DriverManager.getConnection(anyString())).thenReturn(conn);
+
+            DatabaseConnectionException e = assertThrows(DatabaseConnectionException.class,
+                    () -> new Database(tempDir.resolve("mocked.db").toString()));
+
+            assertSame(initFailure, e.getCause());
+        }
+        verify(conn).close();
     }
 
     // ---------- close ----------

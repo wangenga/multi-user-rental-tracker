@@ -435,4 +435,93 @@ class RentalServiceTest {
     void viewingAMissingRentalThrowsNotFound() {
         assertThrows(NotFoundException.class, () -> service.getRentalView(1, 999));
     }
+
+    // ---------- the rest of the trail: returns, rejected input, broken rules ----------
+
+    /** The fields of the only entry with this event. */
+    private java.util.Map<String, String> onlyEntry(AppLogger.Level level, String event) {
+        var matching = logger.entries().stream().filter(e -> e.event().equals(event)).toList();
+        assertEquals(1, matching.size(), logger.entries().toString());
+        assertEquals(level, matching.get(0).level());
+        return matching.get(0).fields();
+    }
+
+    @Test
+    void aConfirmedReturnIsLoggedAtInfoWithItsIds() throws SQLException {
+        long itemId = addItem(1, "Ladder", ItemStatus.rented);
+        long rentalId = addActiveRental(itemId, END);
+
+        service.confirmReturn(1, rentalId);
+
+        var fields = onlyEntry(AppLogger.Level.INFO, LogEvents.RENTAL_RETURNED);
+        assertEquals(String.valueOf(rentalId), fields.get("rental_id"));
+        assertEquals(String.valueOf(itemId), fields.get("item_id"));
+        assertEquals("1", fields.get("owner_id"));
+    }
+
+    @Test
+    void aRolledBackReturnIsNotLoggedAsReturned() throws SQLException {
+        long itemId = addItem(1, "Ladder", ItemStatus.rented);
+        long rentalId = addActiveRental(itemId, END);
+        exec("CREATE TRIGGER block_item_updates BEFORE UPDATE ON listed_items "
+           + "BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+
+        assertThrows(RepositoryException.class, () -> service.confirmReturn(1, rentalId));
+
+        assertFalse(logger.has(AppLogger.Level.INFO, LogEvents.RENTAL_RETURNED));
+    }
+
+    @Test
+    void confirmingAClosedRentalIsLoggedAsABrokenRule() throws SQLException {
+        long itemId = addItem(1, "Ladder", ItemStatus.rented);
+        long rentalId = addActiveRental(itemId, END);
+        service.confirmReturn(1, rentalId);
+
+        assertThrows(BusinessRuleException.class, () -> service.confirmReturn(1, rentalId));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.RULE_VIOLATION);
+        assertEquals("confirm_return", fields.get("action"));
+        assertEquals("already_closed", fields.get("reason"));
+        assertEquals(String.valueOf(rentalId), fields.get("rental_id"));
+    }
+
+    @Test
+    void anInvalidNumberOfDaysIsLoggedWithEntityFieldAndReason() {
+        assertThrows(ValidationException.class, () -> service.rent(2, 1, 0));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.VALIDATION_FAILED);
+        assertEquals("Rental", fields.get("entity"));
+        assertEquals("days", fields.get("field"));
+        assertEquals("too_short", fields.get("reason"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "own_item", "already_rented", "unlisted" })
+    void eachRefusedRentalIsLoggedWithItsReason(String reason) throws SQLException {
+        int renter = reason.equals("own_item") ? 1 : 2;
+        ItemStatus status = switch (reason) {
+            case "already_rented" -> ItemStatus.rented;
+            case "unlisted" -> ItemStatus.unlisted;
+            default -> ItemStatus.available;
+        };
+        long itemId = addItem(1, "Ladder", status);
+
+        assertThrows(BusinessRuleException.class, () -> service.rent(renter, (int) itemId, 3));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.RULE_VIOLATION);
+        assertEquals("rent", fields.get("action"));
+        assertEquals(reason, fields.get("reason"));
+        assertEquals(String.valueOf(renter), fields.get("actor_id"));
+        assertEquals(String.valueOf(itemId), fields.get("item_id"));
+    }
+
+    @Test
+    void rentingAnItemThatDoesNotExistIsLoggedAsAMissingRecord() {
+        assertThrows(NotFoundException.class, () -> service.rent(2, 999, 3));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.RECORD_MISSING);
+        assertEquals("rent", fields.get("action"));
+        assertEquals("not_found", fields.get("reason"));
+        assertEquals("999", fields.get("item_id"));
+    }
 }

@@ -1,8 +1,13 @@
 package com.rentaltracker.repository;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -132,5 +137,39 @@ class SqliteTransactorTest {
         db.close();
 
         assertThrows(RepositoryException.class, () -> tx.runInTransaction(() -> { }));
+    }
+
+    // ---------- driver failures during cleanup: a real SQLite connection won't do this, so mocks stand in ----------
+
+    private static SqliteTransactor transactorOver(Connection connection) {
+        Database mockDb = mock(Database.class);
+        when(mockDb.connection()).thenReturn(connection);
+        return new SqliteTransactor(mockDb);
+    }
+
+    @Test
+    void aFailedRollbackIsAttachedToTheOriginalErrorInsteadOfReplacingIt() throws SQLException {
+        Connection connection = mock(Connection.class);
+        SQLException rollbackFailure = new SQLException("rollback failed");
+        doThrow(rollbackFailure).when(connection).rollback();
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> transactorOver(connection).runInTransaction(() -> {
+                    throw new IllegalStateException("boom");
+                }));
+
+        assertEquals("boom", e.getMessage());
+        assertArrayEquals(new Throwable[] { rollbackFailure }, e.getSuppressed());
+    }
+
+    @Test
+    void aFailureToRestoreAutoCommitDoesNotHideTheResult() throws SQLException {
+        Connection connection = mock(Connection.class);
+        doThrow(new SQLException("cannot restore")).when(connection).setAutoCommit(true);
+
+        String result = transactorOver(connection).inTransaction(() -> "done");
+
+        assertEquals("done", result);
+        verify(connection).commit();
     }
 }

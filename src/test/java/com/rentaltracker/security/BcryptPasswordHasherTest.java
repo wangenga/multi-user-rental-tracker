@@ -54,6 +54,13 @@ class BcryptPasswordHasherTest {
     }
 
     @Test
+    void aMalformedStoredHashNeverMatches() {
+        // password4j throws on these; matches must turn that into a plain "no"
+        assertFalse(hasher.matches("x", "not-a-hash"));
+        assertFalse(hasher.matches("x", "$2b$99$cZ8/mGzSMeSDzDoDOHzrt.nYnyGtgkWmEzd6kAJOvwwM681Su6BSq"));
+    }
+
+    @Test
     void emptyPasswordsAreRefusedWhenHashing() {
         assertThrows(IllegalArgumentException.class, () -> hasher.hash(""));
         assertThrows(IllegalArgumentException.class, () -> hasher.hash(null));

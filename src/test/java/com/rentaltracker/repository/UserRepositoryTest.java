@@ -2,6 +2,7 @@ package com.rentaltracker.repository;
 
 import com.rentaltracker.domain.User;
 import com.rentaltracker.infrastructure.Database;
+import com.rentaltracker.repository.exception.MappingException;
 import com.rentaltracker.repository.exception.NotFoundException;
 import com.rentaltracker.repository.exception.RepositoryException;
 import org.junit.jupiter.api.AfterEach;
@@ -10,11 +11,18 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class UserRepositoryTest {
 
@@ -415,6 +423,75 @@ class UserRepositoryTest {
                 RepositoryException.class,
                 () -> userRepository.findByUsername("caleb")
         );
+    }
+
+    @Test
+    void findFirst_isEmptyWhenNoUsersExist() {
+        assertTrue(userRepository.findFirst().isEmpty());
+    }
+
+    @Test
+    void findFirst_returnsTheLowestIdUser() {
+        User owner = userRepository.save(new User(0, "liisa", "x", null));
+        userRepository.save(new User(0, "meelis", "x", null));
+
+        User first = userRepository.findFirst().orElseThrow();
+
+        assertEquals(owner.getId(), first.getId());
+        assertEquals("liisa", first.getUsername());
+    }
+
+    @Test
+    void findFirst_throwsRepositoryExceptionWhenUsersTableDoesNotExist()
+            throws Exception {
+
+        database.connection().createStatement().execute(
+                "DROP TABLE users"
+        );
+
+        assertThrows(
+                RepositoryException.class,
+                () -> userRepository.findFirst()
+        );
+    }
+
+    // ---------- driver misbehaving: no real SQLite database does this, so mocks stand in ----------
+
+    /** A repository whose every query returns the given result set. */
+    private static UserRepository repositoryReturning(ResultSet resultSet) throws SQLException {
+        Database db = mock(Database.class);
+        Connection connection = mock(Connection.class);
+        PreparedStatement statement = mock(PreparedStatement.class);
+        when(db.connection()).thenReturn(connection);
+        when(connection.prepareStatement(anyString())).thenReturn(statement);
+        when(statement.executeQuery()).thenReturn(resultSet);
+        return new UserRepository(db);
+    }
+
+    @Test
+    void save_throwsRepositoryExceptionWhenNoRowComesBack() throws SQLException {
+        ResultSet empty = mock(ResultSet.class);
+        when(empty.next()).thenReturn(false);
+
+        RepositoryException e = assertThrows(
+                RepositoryException.class,
+                () -> repositoryReturning(empty).save(new User(0, "caleb", "x", null))
+        );
+        assertEquals("Failed to retrieve the created user", e.getMessage());
+    }
+
+    @Test
+    void mapRow_throwsMappingExceptionWhenAColumnCannotBeRead() throws SQLException {
+        SQLException unreadable = new SQLException("bad column");
+        ResultSet broken = mock(ResultSet.class);
+        when(broken.next()).thenReturn(true);
+        when(broken.getLong("id")).thenThrow(unreadable);
+
+        MappingException e = assertThrows(
+                MappingException.class,
+                () -> repositoryReturning(broken).findById(1)
+        );
+        assertSame(unreadable, e.getCause());
     }
 
     @Test

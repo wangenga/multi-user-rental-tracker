@@ -10,7 +10,7 @@ import java.time.Clock;
 import com.rentaltracker.infrastructure.Database;
 import com.rentaltracker.logging.AppLogger;
 import com.rentaltracker.logging.LogEvents;
-import com.rentaltracker.logging.NoOpLogger;
+import com.rentaltracker.logging.StructuredLogger;
 import com.rentaltracker.repository.ItemRepository;
 import com.rentaltracker.repository.RentalRepository;
 import com.rentaltracker.repository.SqliteTransactor;
@@ -32,6 +32,8 @@ import com.rentaltracker.transport.screens.StartupScreen;
 
 public class Main {
 
+    private Main() {}   // only static entry points
+
     static String resolvePath(String[] args) {
         return args.length > 0 ? args[0] : "data/multiUser.db";
     }
@@ -40,9 +42,18 @@ public class Main {
         run(resolvePath(args), System.in, System.out, Clock.systemDefaultZone());
     }
 
+    /** Logs to {@link #LOG_FILE_NAME} in the database's folder, for as long as the app runs. */
     public static void run(String path, InputStream in, PrintStream out, Clock clock) {
-        // TODO: swap NoOpLogger for the file logger once it exists
-        run(path, in, out, clock, new NoOpLogger());
+        try (StructuredLogger logger = StructuredLogger.open(logFileFor(path), clock, System.err)) {
+            run(path, in, out, clock, logger);
+        }
+    }
+
+    static final String LOG_FILE_NAME = "rental-tracker.log";
+
+    /** Next to the database, so whatever keeps the data (a folder, a Docker volume) keeps the log too. */
+    static Path logFileFor(String databasePath) {
+        return Path.of(databasePath).toAbsolutePath().resolveSibling(LOG_FILE_NAME);
     }
 
     /**
@@ -55,21 +66,32 @@ public class Main {
             out.println(CANNOT_OPEN);
             return;
         }
-        try (db) {
+        try {
             buildMenu(db, new Prompter(in, out), clock, logger).run();
-        } catch (RepositoryException e) {
-            // only close() can get here, the menu handles everything else; the user is already done
-            logger.error(LogEvents.DB_ERROR, "op", "db.close", "error", "database", "detail", e.getMessage());
+        } finally {
+            close(db, path, logger);
         }
     }
 
     static final String CANNOT_OPEN = "Cannot run the app: the database could not be opened. See the log for details.";
 
+    /** The user is already done by now, so a failure here is only logged. */
+    private static void close(Database db, String path, AppLogger logger) {
+        try {
+            db.close();
+            logger.info(LogEvents.DB_CLOSED, "path", path);
+        } catch (RepositoryException e) {
+            logger.error(LogEvents.DB_ERROR, "op", "db.close", "error", "database", "detail", e.getMessage());
+        }
+    }
+
     /** @return the open database, or null if it could not be opened (already logged) */
     private static Database open(String path, AppLogger logger) {
         try {
             createParentDirectory(path);
-            return new Database(path);
+            Database db = new Database(path);
+            logger.info(LogEvents.DB_OPENED, "path", path);
+            return db;
         } catch (IOException | RepositoryException e) {
             Throwable cause = e.getCause();
             logger.error(LogEvents.DB_OPEN_FAILED, "path", path,

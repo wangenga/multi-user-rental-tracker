@@ -2,10 +2,14 @@ package com.rentaltracker;
 
 import org.junit.jupiter.api.Test;
 
+import com.rentaltracker.infrastructure.Database;
 import com.rentaltracker.logging.AppLogger;
 import com.rentaltracker.logging.CapturingLogger;
 import com.rentaltracker.logging.LogEvents;
+import com.rentaltracker.repository.UserRepository;
+import com.rentaltracker.repository.exception.RepositoryException;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedConstruction;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.junit.jupiter.api.parallel.Resources;
 
@@ -16,8 +20,12 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mockConstruction;
+import static org.mockito.Mockito.verify;
 
 class MainTest {
 
@@ -219,6 +227,99 @@ class MainTest {
         // a subsequent open in the same process should succeed.
         assertDoesNotThrow(() ->
                 Main.run(db.toString(), in(""), out(new ByteArrayOutputStream()), FIXED));
+    }
+
+    @Test
+    void aFailureToCloseTheDatabaseIsLoggedNotThrown(@TempDir Path tmp) {
+        // SQLite never fails to close for real, so every Database built inside this block is a mock
+        CapturingLogger logger = new CapturingLogger();
+        ByteArrayOutputStream buf = new ByteArrayOutputStream();
+
+        try (MockedConstruction<Database> databases = mockConstruction(Database.class,
+                (db, context) -> doThrow(new RepositoryException("close failed")).when(db).close())) {
+
+            assertDoesNotThrow(() ->
+                    Main.run(tmp.resolve("local.db").toString(), in(""), out(buf), FIXED, logger));
+
+            verify(databases.constructed().get(0)).close();
+        }
+
+        assertTrue(buf.toString(StandardCharsets.UTF_8).contains("Goodbye."));
+        assertTrue(logger.has(AppLogger.Level.ERROR, LogEvents.DB_ERROR));
+        var fields = logger.entries().stream()
+                .filter(e -> e.event().equals(LogEvents.DB_ERROR)).findFirst().orElseThrow().fields();
+        assertEquals("db.close", fields.get("op"));
+        assertEquals("close failed", fields.get("detail"));
+        assertFalse(logger.has(AppLogger.Level.INFO, LogEvents.DB_CLOSED), "a failed close is not a close");
+    }
+
+    // ---------------------------------------------------------------------
+    // Logging: the database lifecycle and the log file
+    // ---------------------------------------------------------------------
+
+    @Test
+    void openingAndClosingTheDatabaseAreTheFirstAndLastEntries(@TempDir Path tmp) {
+        String db = tmp.resolve("local.db").toString();
+        CapturingLogger logger = new CapturingLogger();
+
+        Main.run(db, in(""), out(new ByteArrayOutputStream()), FIXED, logger);
+
+        var entries = logger.entries();
+        assertEquals(LogEvents.DB_OPENED, entries.get(0).event());
+        assertEquals(db, entries.get(0).fields().get("path"));
+        assertEquals(LogEvents.DB_CLOSED, entries.get(entries.size() - 1).event());
+        assertEquals(AppLogger.Level.INFO, entries.get(entries.size() - 1).level());
+    }
+
+    @Test
+    void theLogFileSitsNextToTheDatabase(@TempDir Path tmp) {
+        Path db = tmp.resolve("data/multiUser.db");
+
+        assertEquals(tmp.resolve("data").resolve(Main.LOG_FILE_NAME), Main.logFileFor(db.toString()));
+    }
+
+    @Test
+    void aSessionIsWrittenToTheLogFileAndThePasswordNeverIs(@TempDir Path tmp) throws IOException {
+        Path db = tmp.resolve("data/multiUser.db");
+        String password = "correct horse battery";
+        // register, try to list an item with a negative cost, then exit
+        String input = String.join("\n", "2", "siim", password, "1", "Ladder", "6-step", "-5", "5") + "\n";
+        ByteArrayOutputStream screen = new ByteArrayOutputStream();
+
+        Main.run(db.toString(), in(input), out(screen), FIXED);
+
+        // the user gets the readable message...
+        assertTrue(screen.toString(StandardCharsets.UTF_8).contains("Cost per day cannot be negative"));
+        // ...and the log gets the detail, one structured line per event, in order
+        List<String> lines = Files.readAllLines(Main.logFileFor(db.toString()));
+        assertEquals(5, lines.size(), lines.toString());
+        assertTrue(lines.get(0).startsWith("2025-01-01T10:00:00Z | INFO  | db.opened         | path="));
+        assertEquals(List.of(
+                "2025-01-01T10:00:00Z | INFO  | auth.registered   | user_id=1",
+                "2025-01-01T10:00:00Z | WARN  | validation.failed | entity=Item field=cost reason=negative",
+                "2025-01-01T10:00:00Z | INFO  | auth.logout       | user_id=1"), lines.subList(1, 4));
+        assertTrue(lines.get(4).startsWith("2025-01-01T10:00:00Z | INFO  | db.closed         | path="));
+
+        String hash;
+        try (Database database = new Database(db.toString())) {
+            hash = new UserRepository(database).findById(1).getPassword();
+        }
+        for (String line : lines) {
+            assertFalse(line.contains(password), line);
+            assertFalse(line.contains(hash), line);
+        }
+    }
+
+    @Test
+    void aSecondRunAppendsToTheSameLogFile(@TempDir Path tmp) throws IOException {
+        String db = tmp.resolve("local.db").toString();
+
+        Main.run(db, in(""), out(new ByteArrayOutputStream()), FIXED);
+        Main.run(db, in(""), out(new ByteArrayOutputStream()), FIXED);
+
+        long opened = Files.readAllLines(Main.logFileFor(db)).stream()
+                .filter(line -> line.contains("| db.opened ")).count();
+        assertEquals(2, opened);
     }
 
     // ---------------------------------------------------------------------

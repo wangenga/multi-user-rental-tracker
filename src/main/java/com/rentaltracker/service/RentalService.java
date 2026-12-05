@@ -1,6 +1,5 @@
 package com.rentaltracker.service;
 
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -18,7 +17,6 @@ import com.rentaltracker.repository.ItemRepository;
 import com.rentaltracker.repository.RentalRepository;
 import com.rentaltracker.repository.Transactor;
 import com.rentaltracker.repository.exception.NotFoundException;
-import com.rentaltracker.repository.exception.SqlExceptionTranslator;
 import com.rentaltracker.service.exception.BusinessRuleException;
 import com.rentaltracker.service.exception.NotOwnerException;
 import com.rentaltracker.service.exception.ValidationException;
@@ -84,19 +82,29 @@ public class RentalService {
      * @throws BusinessRuleException if it is your own item, already rented, or unlisted
      */
     public RentalDomain rent(int renterId, int itemId, int days) {
-        RentalValidator.validateDays(days);
+        try {
+            RentalValidator.validateDays(days);
+        } catch (ValidationException e) {
+            throw Refusals.invalid(e, logger);
+        }
 
         RentalDomain rental = tx.inTransaction(() -> {
-            ItemDomain item = requireItem(itemId);
+            // a bad reference: the item was never there, or the id was made up
+            ItemDomain item = items.findByItemId(itemId)
+                    .orElseThrow(() -> Refusals.missing(logger, "Item not found: " + itemId,
+                            "rent", "actor_id", renterId, "item_id", itemId));
 
             if (item.getOwnerId() == renterId) {
-                throw new BusinessRuleException("You cannot rent your own item: " + item.getItemName());
+                throw Refusals.broken(logger, "You cannot rent your own item: " + item.getItemName(),
+                        "rent", "own_item", "actor_id", renterId, "item_id", itemId);
             }
             if (item.getStatus() == ItemStatus.rented) {
-                throw new BusinessRuleException("Item is already rented: " + item.getItemName());
+                throw Refusals.broken(logger, "Item is already rented: " + item.getItemName(),
+                        "rent", "already_rented", "actor_id", renterId, "item_id", itemId);
             }
             if (item.getStatus() == ItemStatus.unlisted) {
-                throw new BusinessRuleException("Item is unlisted and cannot be rented: " + item.getItemName());
+                throw Refusals.broken(logger, "Item is unlisted and cannot be rented: " + item.getItemName(),
+                        "rent", "unlisted", "actor_id", renterId, "item_id", itemId);
             }
 
             LocalDateTime start = now();
@@ -106,7 +114,7 @@ public class RentalService {
                     new RentalDomain(0, itemId, renterId, start, end, null, RentalStatus.ACTIVE));
 
             item.setStatus(ItemStatus.rented);
-            saveItem(item);
+            items.update(item);
 
             return rentals.findById(rentalId);
         });
@@ -128,25 +136,31 @@ public class RentalService {
      * @throws BusinessRuleException if the rental is already closed
      */
     public ItemDomain confirmReturn(int actorId, long rentalId) {
-        return tx.inTransaction(() -> {
+        ItemDomain returned = tx.inTransaction(() -> {
             RentalDomain rental = rentals.findById(rentalId);
             ItemDomain item = requireItem((int) rental.itemId());
             Ownership.requireOwner(item, actorId, "confirm_return",
                     "You can only confirm returns of your own items.", logger);
 
             if (rental.status() != RentalStatus.ACTIVE) {
-                throw new BusinessRuleException("Rental is already closed: " + rentalId);
+                throw Refusals.broken(logger, "Rental is already closed: " + rentalId,
+                        "confirm_return", "already_closed", "actor_id", actorId, "rental_id", rentalId);
             }
 
             rentals.close(rentalId, now());
 
             if (item.getStatus() == ItemStatus.rented) {
                 item.setStatus(ItemStatus.available);
-                saveItem(item);
+                items.update(item);
             }
             // unlisted stays unlisted
             return item;
         });
+
+        // like rental.created: logged only once the transaction has committed
+        logger.info(LogEvents.RENTAL_RETURNED,
+                "rental_id", rentalId, "item_id", returned.getItemId(), "owner_id", actorId);
+        return returned;
     }
 
     // ---------- helpers ----------
@@ -157,27 +171,7 @@ public class RentalService {
     }
 
     private ItemDomain requireItem(int itemId) {
-        return db("find item", () -> items.findByItemId(itemId))
+        return items.findByItemId(itemId)
                 .orElseThrow(() -> new NotFoundException("Item not found: " + itemId));
-    }
-
-    private void saveItem(ItemDomain item) {
-        db("update item", () -> {
-            items.update(item);
-            return null;
-        });
-    }
-
-    // ItemRepository throws checked SQLException. Delete this wrapper once it translates its own errors.
-    private interface SqlCall<T> {
-        T run() throws SQLException;
-    }
-
-    private <T> T db(String operation, SqlCall<T> call) {
-        try {
-            return call.run();
-        } catch (SQLException e) {
-            throw SqlExceptionTranslator.translate(operation, e);
-        }
     }
 }

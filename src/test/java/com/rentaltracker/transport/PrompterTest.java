@@ -5,7 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -48,6 +51,19 @@ class PrompterTest {
     void askPassword_throwsWhenInputClosed() {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         assertThrows(InputClosedException.class, () -> prompter("", out).askPassword("> "));
+    }
+
+    @Test
+    void ask_wrapsAReadFailureInUncheckedIOException() {
+        IOException failure = new IOException("disk gone");
+        InputStream broken = new InputStream() {
+            @Override public int read() throws IOException { throw failure; }
+        };
+        Prompter prompter = new Prompter(broken,
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+
+        UncheckedIOException e = assertThrows(UncheckedIOException.class, () -> prompter.ask("> "));
+        assertSame(failure, e.getCause());
     }
 
     @Test

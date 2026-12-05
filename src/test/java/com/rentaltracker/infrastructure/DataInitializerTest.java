@@ -57,4 +57,13 @@ class DataInitializerTest {
         conn.close();
         assertThrows(DatabaseConnectionException.class, () -> DataInitializer.initialize(conn));
     }
+
+    @Test
+    void aMissingSchemaFileFailsWithItsNameAndCreatesNothing() throws SQLException {
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> DataInitializer.initialize(conn, "no-such-schema.sql"));
+
+        assertTrue(e.getMessage().contains("no-such-schema.sql"), e.getMessage());
+        assertEquals(0, count("SELECT count(*) FROM sqlite_master WHERE type = 'table'"));
+    }
 }

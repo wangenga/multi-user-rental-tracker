@@ -40,7 +40,8 @@ public class ErrorHandler {
      */
     public void handle(String operation, RuntimeException e) {
         switch (e) {
-            // written for the user: show as is (a ValidationException is an IllegalArgumentException)
+            // written for the user: show as is (a ValidationException is an IllegalArgumentException).
+            // Not logged here: the service that refused the request already logged why.
             case BusinessRuleException rule -> prompter.println("Error: " + rule.getMessage());
             case AuthenticationException auth -> prompter.println("Error: " + auth.getMessage());
             case IllegalArgumentException bad -> prompter.println("Error: " + bad.getMessage());

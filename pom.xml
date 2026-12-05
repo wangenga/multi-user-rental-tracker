@@ -110,7 +110,7 @@
   </build>
 
   <profiles>
-    <!-- Enforce 100% coverage only when asked: mvn verify -Pcoverage-check
+    <!-- Enforce the line coverage minimum (96%) only when asked: mvn verify -Pcoverage-check
          Kept out of the default build so it doesn't break everyone's builds mid-development. -->
     <profile>
       <id>coverage-check</id>

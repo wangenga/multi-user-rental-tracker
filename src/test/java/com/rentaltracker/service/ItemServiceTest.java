@@ -388,4 +388,71 @@ class ItemServiceTest {
 
         assertTrue(logger.entries().isEmpty());
     }
+
+    // ---------- the rest of the trail: listings, rejected input, broken rules ----------
+
+    /** The fields of the only entry with this event. */
+    private java.util.Map<String, String> onlyEntry(AppLogger.Level level, String event) {
+        var matching = logger.entries().stream().filter(e -> e.event().equals(event)).toList();
+        assertEquals(1, matching.size(), logger.entries().toString());
+        assertEquals(level, matching.get(0).level());
+        return matching.get(0).fields();
+    }
+
+    @Test
+    void listingAnItemIsLoggedAtInfoWithItsIdAndOwner() {
+        ItemDomain item = service.createItem(1, "Ladder", "6-step", 5);
+
+        var fields = onlyEntry(AppLogger.Level.INFO, LogEvents.ITEM_LISTED);
+        assertEquals(String.valueOf(item.getItemId()), fields.get("item_id"));
+        assertEquals("1", fields.get("owner_id"));
+    }
+
+    @Test
+    void aRejectedListingIsLoggedWithEntityFieldAndReasonAndNotAsListed() throws SQLException {
+        assertThrows(ValidationException.class, () -> service.createItem(1, "Ladder", "x", -5));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.VALIDATION_FAILED);
+        assertEquals("Item", fields.get("entity"));
+        assertEquals("cost", fields.get("field"));
+        assertEquals("negative", fields.get("reason"));
+        assertFalse(logger.has(AppLogger.Level.INFO, LogEvents.ITEM_LISTED));
+        assertEquals("0", itemCount());
+    }
+
+    @Test
+    void badIdsAreLoggedAsValidationFailures() {
+        assertThrows(ValidationException.class, () -> service.getItemById(0));
+        assertThrows(ValidationException.class, () -> service.getItemsByOwner(-1));
+
+        var fields = logger.entries().stream().map(e -> e.fields().get("field")).toList();
+        assertEquals(List.of("item_id", "owner_id"), fields);
+    }
+
+    @Test
+    void relistingAnItemThatIsStillOutIsLoggedAsABrokenRule() throws SQLException {
+        long id = addItem(1, "Ladder", ItemStatus.unlisted);
+        addActiveRental(id);
+
+        assertThrows(BusinessRuleException.class, () -> service.relist(1, (int) id));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.RULE_VIOLATION);
+        assertEquals("relist", fields.get("action"));
+        assertEquals("still_rented", fields.get("reason"));
+        assertEquals("1", fields.get("actor_id"));
+        assertEquals(String.valueOf(id), fields.get("item_id"));
+    }
+
+    @Test
+    void aStatusChangeThatIsNotAllowedIsLoggedWithFromAndTo() throws SQLException {
+        long id = addItem(1, "Ladder", ItemStatus.unlisted);
+
+        assertThrows(BusinessRuleException.class, () -> service.delist(1, (int) id));
+
+        var fields = onlyEntry(AppLogger.Level.WARN, LogEvents.RULE_VIOLATION);
+        assertEquals("delist", fields.get("action"));
+        assertEquals("bad_transition", fields.get("reason"));
+        assertEquals("unlisted", fields.get("from"));
+        assertEquals("unlisted", fields.get("to"));
+    }
 }

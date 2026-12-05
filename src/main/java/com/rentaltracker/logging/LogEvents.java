@@ -27,4 +27,5 @@ public final class LogEvents {
     public static final String DB_OPENED = "db.opened";
     public static final String DB_OPEN_FAILED = "db.open_failed";
     public static final String DB_CLOSED = "db.closed";
+    public static final String LOG_FILE_UNAVAILABLE = "log.unavailable";
 }

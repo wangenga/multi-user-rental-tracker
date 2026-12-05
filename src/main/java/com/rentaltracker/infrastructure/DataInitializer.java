@@ -15,14 +15,19 @@ public final class DataInitializer {
     private DataInitializer() {}
 
     public static void initialize(Connection conn) {
+        initialize(conn, "schema.sql");
+    }
+
+    /** Package-private so a test can name a resource that doesn't exist. */
+    static void initialize(Connection conn, String resourceName) {
         try (
             // 1. Get the SQL file from resources
             InputStream inputStream = DataInitializer.class
                     .getClassLoader()
-                    .getResourceAsStream("schema.sql")
+                    .getResourceAsStream(resourceName)
         ) {
             if (inputStream == null) {
-                throw new IllegalStateException("Could not find schema.sql in resources folder!");
+                throw new IllegalStateException("Could not find " + resourceName + " in resources folder!");
             }
 
             // 2. Read the file content into a String

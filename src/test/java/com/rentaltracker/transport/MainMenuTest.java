@@ -72,6 +72,23 @@ class MainMenuTest {
     }
 
     @Test
+    void exitChoice_logsTheLogoutWithTheUsersId() {
+        menu("5\n", new ByteArrayOutputStream(), startupReturning(7), mock(ListItemScreen.class),
+                mock(InventoryScreen.class), mock(BrowseListingScreen.class), mock(ConfirmReturnScreen.class)).run();
+
+        assertTrue(logger.has(AppLogger.Level.INFO, LogEvents.AUTH_LOGOUT));
+        assertEquals("7", logger.entries().get(0).fields().get("user_id"));
+    }
+
+    @Test
+    void endOfInput_isNotLoggedAsALogout() {
+        menu("", new ByteArrayOutputStream(), startupReturning(7), mock(ListItemScreen.class),
+                mock(InventoryScreen.class), mock(BrowseListingScreen.class), mock(ConfirmReturnScreen.class)).run();
+
+        assertFalse(logger.has(AppLogger.Level.INFO, LogEvents.AUTH_LOGOUT));
+    }
+
+    @Test
     void menuHeader_isPrintedBeforeFirstChoice() {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
 

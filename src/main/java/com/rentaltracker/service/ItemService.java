@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.rentaltracker.domain.ItemDomain;
 import com.rentaltracker.domain.enums.ItemStatus;
 import com.rentaltracker.logging.AppLogger;
+import com.rentaltracker.logging.LogEvents;
 import com.rentaltracker.repository.ItemRepository;
 import com.rentaltracker.repository.RentalRepository;
 import com.rentaltracker.repository.Transactor;
@@ -42,11 +43,17 @@ public class ItemService {
      * @throws ValidationException if any field breaks a rule (blank name, negative cost, ...)
      */
     public ItemDomain createItem(int ownerId, String itemName, String description, int costPerDay) {
-        ItemValidator.validateOwnerId(ownerId);
-        // The validator returns the cleaned-up (trimmed) text, so we store exactly what was checked
-        String name = ItemValidator.validateName(itemName);
-        String cleanDescription = ItemValidator.validateDescription(description);
-        ItemValidator.validateCostPerDay(costPerDay);
+        String name;
+        String cleanDescription;
+        try {
+            ItemValidator.validateOwnerId(ownerId);
+            // The validator returns the cleaned-up (trimmed) text, so we store exactly what was checked
+            name = ItemValidator.validateName(itemName);
+            cleanDescription = ItemValidator.validateDescription(description);
+            ItemValidator.validateCostPerDay(costPerDay);
+        } catch (ValidationException e) {
+            throw Refusals.invalid(e, logger);
+        }
 
         ItemDomain item = new ItemDomain();
         item.setOwnerId(ownerId);
@@ -57,13 +64,18 @@ public class ItemService {
         item.setCreatedAt(LocalDateTime.now());
 
         itemRepository.save(item);
+        logger.info(LogEvents.ITEM_LISTED, "item_id", item.getItemId(), "owner_id", ownerId);
         return item;
     }
 
     // ---------- read ----------
 
     public Optional<ItemDomain> getItemById(int itemId) {
-        ItemValidator.validateItemId(itemId);
+        try {
+            ItemValidator.validateItemId(itemId);
+        } catch (ValidationException e) {
+            throw Refusals.invalid(e, logger);
+        }
         return itemRepository.findByItemId(itemId);
     }
 
@@ -73,7 +85,11 @@ public class ItemService {
     }
 
     public List<ItemDomain> getItemsByOwner(int ownerId) {
-        ItemValidator.validateOwnerId(ownerId);
+        try {
+            ItemValidator.validateOwnerId(ownerId);
+        } catch (ValidationException e) {
+            throw Refusals.invalid(e, logger);
+        }
         return itemRepository.findAll().stream()
                 .filter(i -> i.getOwnerId() == ownerId)
                 .toList();
@@ -99,7 +115,7 @@ public class ItemService {
             ItemDomain item = requireItemById(itemId);
             Ownership.requireOwner(item, actorId, "delist",
                     "You can only delist your own items.", logger);
-            moveTo(item, ItemStatus.unlisted);
+            moveTo(item, ItemStatus.unlisted, "delist", actorId);
             itemRepository.update(item);
             return item;
         });
@@ -118,19 +134,22 @@ public class ItemService {
             Ownership.requireOwner(item, actorId, "relist",
                     "You can only relist your own items.", logger);
             if (rentals.findActiveByItem(itemId).isPresent()) {
-                throw new BusinessRuleException(
-                        "Item is still out on a rental. Confirm the return first: " + item.getItemName());
+                throw Refusals.broken(logger,
+                        "Item is still out on a rental. Confirm the return first: " + item.getItemName(),
+                        "relist", "still_rented", "actor_id", actorId, "item_id", itemId);
             }
-            moveTo(item, ItemStatus.available);
+            moveTo(item, ItemStatus.available, "relist", actorId);
             itemRepository.update(item);
             return item;
         });
     }
 
-    private void moveTo(ItemDomain item, ItemStatus next) {
+    private void moveTo(ItemDomain item, ItemStatus next, String action, int actorId) {
         if (!item.getStatus().canTransitionTo(next)) {
-            throw new BusinessRuleException(
-                    "Cannot change " + item.getItemName() + " from " + item.getStatus() + " to " + next);
+            throw Refusals.broken(logger,
+                    "Cannot change " + item.getItemName() + " from " + item.getStatus() + " to " + next,
+                    action, "bad_transition", "actor_id", actorId, "item_id", item.getItemId(),
+                    "from", item.getStatus(), "to", next);
         }
         item.setStatus(next);
     }

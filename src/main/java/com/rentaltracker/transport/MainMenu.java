@@ -1,6 +1,7 @@
 package com.rentaltracker.transport;
 
 import com.rentaltracker.logging.AppLogger;
+import com.rentaltracker.logging.LogEvents;
 import com.rentaltracker.service.Session;
 import com.rentaltracker.transport.exception.InputClosedException;
 import com.rentaltracker.transport.screens.ConfirmReturnScreen;
@@ -20,11 +21,13 @@ public class MainMenu {
     private final BrowseListingScreen browseListings;
     private final ConfirmReturnScreen confirmReturn;
     private final ErrorHandler errors;
+    private final AppLogger logger;
 
     public MainMenu(Prompter prompter, AppLogger logger, StartupScreen startup, ListItemScreen listItem,
                     InventoryScreen inventory, BrowseListingScreen browseListings,
                     ConfirmReturnScreen confirmReturn) {
         this.prompter = prompter;
+        this.logger = logger;
         this.startup = startup;
         this.listItem = listItem;
         this.inventory = inventory;
@@ -45,6 +48,7 @@ public class MainMenu {
                 showMenu();
                 int choice = prompter.askChoice("> ", 1, EXIT);
                 if (choice == EXIT) {
+                    logger.info(LogEvents.AUTH_LOGOUT, "user_id", session.userId());
                     prompter.println("Logged out. Goodbye.");
                     return;
                 }

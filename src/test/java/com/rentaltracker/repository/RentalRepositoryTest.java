@@ -315,6 +315,22 @@ class RentalRepositoryTest {
     }
 
     @Test
+    void findViewByIdReturnsTheItemNameAndRenterName() {
+        long id = insertRental(1, 2, START, END); // 'Ladder', renter 'meelis'
+
+        ActiveRentalView v = rentals.findViewById(id);
+
+        assertEquals(id, v.rentalId());
+        assertEquals("Ladder", v.itemName());
+        assertEquals("meelis", v.renterUsername());
+    }
+
+    @Test
+    void findViewByIdOnMissingRentalThrowsNotFound() {
+        assertThrows(NotFoundException.class, () -> rentals.findViewById(999));
+    }
+
+    @Test
     void findActiveViewsByOwnerOnUnparseableRowThrowsMappingException() throws SQLException {
         // Bypass the app layer, write a bad time directly; mapView should wrap it.
         exec("INSERT INTO rentals (item_id, renter_id, start_time, end_time) "
@@ -350,6 +366,12 @@ class RentalRepositoryTest {
     void findActiveViewsByOwnerOnClosedDatabaseThrowsRepositoryException() {
         db.close();
         assertThrows(RepositoryException.class, () -> rentals.findActiveViewsByOwner(1));
+    }
+
+    @Test
+    void findViewByIdOnClosedDatabaseThrowsRepositoryException() {
+        db.close();
+        assertThrows(RepositoryException.class, () -> rentals.findViewById(1));
     }
 
     @Test
