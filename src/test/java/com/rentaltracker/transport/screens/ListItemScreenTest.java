@@ -24,6 +24,7 @@ import com.rentaltracker.repository.UserRepository;
 import com.rentaltracker.service.ItemService;
 import com.rentaltracker.service.UserService;
 import com.rentaltracker.service.Session;
+import com.rentaltracker.service.exception.ValidationException;
 import com.rentaltracker.transport.Prompter;
 import com.rentaltracker.transport.exception.InputClosedException;
 
@@ -97,12 +98,17 @@ class ListItemScreenTest {
     }
 
     @Test
-    void aBlankNameIsAskedAgain() throws SQLException {
-        screen("\n   \nLadder\nx\n5\n").run(new Session(1, "tester"));
+    void aBlankNameIsRejectedByTheValidatorAndNothingIsStored() throws SQLException {
+        // blank name, then a description and a cost: the screen passes all of it to the service
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> screen("   \nx\n5\n").run(new Session(1, "tester")));
 
-        assertTrue(output().contains("Please enter a value."));
-        assertEquals("1", itemCount());
-        assertEquals("Ladder", query("SELECT item_name FROM listed_items"));
+        // field and reason prove ItemValidator rejected it, not the screen
+        assertEquals("name", e.getField());
+        assertEquals("empty", e.getReason());
+        // nothing was stored and no success message was printed
+        assertEquals("0", itemCount());
+        assertFalse(output().contains("Listed "));
     }
 
     @Test
@@ -114,10 +120,14 @@ class ListItemScreenTest {
     }
 
     @Test
-    void aCostBelowOneIsRejectedByTheServiceAndNothingIsStoredOrConfirmed() throws SQLException {
+    void aZeroCostIsRejectedByTheValidatorAndNothingIsStoredOrConfirmed() throws SQLException {
         // the screen does not catch it, MainMenu reports it
-        assertThrows(IllegalArgumentException.class, () -> screen("Ladder\nx\n0\n").run(new Session(1, "tester")));
+        ValidationException e = assertThrows(ValidationException.class,
+                () -> screen("Ladder\nx\n0\n").run(new Session(1, "tester")));
 
+        // zero is not negative, so ItemValidator rejects it as too_low
+        assertEquals("cost", e.getField());
+        assertEquals("too_low", e.getReason());
         assertEquals("0", itemCount());
         assertFalse(output().contains("Listed "));
     }

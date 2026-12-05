@@ -49,6 +49,17 @@ public final class UserValidator {
         }
     }
 
+    /**
+     * Database ids start at 1, so 0 or less can never point at a real user.
+     * Catching it here saves a pointless database lookup. Whether a positive id
+     * actually exists is a bad reference, which the repository reports (NotFoundException).
+     */
+    public static void validateId(long id) {
+        if (id <= 0) {
+            throw invalid("id", "not_positive", "User ID must be greater than zero");
+        }
+    }
+
     private static ValidationException invalid(String field, String reason, String message) {
         return new ValidationException("User", field, reason, message);
     }
